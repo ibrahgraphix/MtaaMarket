@@ -1,22 +1,19 @@
-// src/services/api.ts (added fetchProduct)
+// src/services/api.ts
 const API_BASE =
   (import.meta.env.VITE_API_BASE as string) || "http://localhost:4000";
 const TOKEN_KEY = "mtaamarket_token";
 const SELLER_KEY = "mtaamarket_seller";
 const PENDING_SELLER_KEY = "mtaamarket_pending_seller";
-
 type SignupPayload = {
   fullName: string;
   email: string;
   phoneNumber: string;
   password: string;
 };
-
 type LoginPayload = {
   phoneNumber: string;
   password: string;
 };
-
 export async function signupSeller(payload: SignupPayload) {
   const res = await fetch(`${API_BASE}/api/auth/signup`, {
     method: "POST",
@@ -25,7 +22,6 @@ export async function signupSeller(payload: SignupPayload) {
     },
     body: JSON.stringify(payload),
   });
-
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err: any = new Error(data?.message || "Signup failed");
@@ -33,7 +29,6 @@ export async function signupSeller(payload: SignupPayload) {
     if (data?.sellerId) err.sellerId = data.sellerId;
     throw err;
   }
-
   // keep for convenience (not used for registration anymore)
   try {
     if (data?.seller?.id) {
@@ -42,10 +37,8 @@ export async function signupSeller(payload: SignupPayload) {
   } catch {
     // ignore
   }
-
   return data; // { message: "Seller created", seller: { ... } }
 }
-
 export async function loginSeller(phoneNumber: string, password: string) {
   const payload: LoginPayload = { phoneNumber, password };
   const res = await fetch(`${API_BASE}/api/auth/login`, {
@@ -55,7 +48,6 @@ export async function loginSeller(phoneNumber: string, password: string) {
     },
     body: JSON.stringify(payload),
   });
-
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err: any = new Error(data?.message || "Login failed");
@@ -65,7 +57,6 @@ export async function loginSeller(phoneNumber: string, password: string) {
   }
   return data; // { message: "Login successful", token, seller }
 }
-
 /**
  * Complete seller registration (protected endpoint).
  * IMPORTANT: This call will include Authorization: Bearer <token>.
@@ -84,7 +75,6 @@ export async function completeSellerRegistration(payload: {
     err.status = 401;
     throw err;
   }
-
   const body = {
     shopName: payload.shopName,
     whatsappNumber: payload.whatsappNumber ?? null,
@@ -93,7 +83,6 @@ export async function completeSellerRegistration(payload: {
     city: payload.city,
     street: payload.street,
   };
-
   const res = await fetch(`${API_BASE}/api/seller/register`, {
     method: "POST",
     headers: {
@@ -102,7 +91,6 @@ export async function completeSellerRegistration(payload: {
     },
     body: JSON.stringify(body),
   });
-
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err: any = new Error(data?.message || "Registration failed");
@@ -112,20 +100,16 @@ export async function completeSellerRegistration(payload: {
   }
   return data; // { message: "Seller profile completed", seller: {...} }
 }
-
 export function setAuthToken(token: string) {
   localStorage.setItem(TOKEN_KEY, token);
 }
-
 export function getAuthToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
-
 export function clearAuthToken() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(SELLER_KEY);
 }
-
 /* Seller storage helpers */
 export function setSeller(seller: any) {
   try {
@@ -134,7 +118,6 @@ export function setSeller(seller: any) {
     // ignore
   }
 }
-
 export function getSeller(): any | null {
   try {
     const raw = localStorage.getItem(SELLER_KEY);
@@ -143,20 +126,17 @@ export function getSeller(): any | null {
     return null;
   }
 }
-
 export function clearSeller() {
   try {
     localStorage.removeItem(SELLER_KEY);
   } catch {}
 }
-
 /* pending seller helpers (kept for backward compatibility but no longer required) */
 export function setPendingSellerId(id: string) {
   try {
     localStorage.setItem(PENDING_SELLER_KEY, id);
   } catch {}
 }
-
 export function getPendingSellerId(): string | null {
   try {
     const v = localStorage.getItem(PENDING_SELLER_KEY);
@@ -165,13 +145,11 @@ export function getPendingSellerId(): string | null {
     return null;
   }
 }
-
 export function clearPendingSellerId() {
   try {
     localStorage.removeItem(PENDING_SELLER_KEY);
   } catch {}
 }
-
 /* -----------------------
    New helpers for dashboard
    ----------------------- */
@@ -180,13 +158,11 @@ export async function fetchSellerProducts(sellerId?: string) {
   const sellerFromStorage = getSeller();
   const id =
     sellerId ?? sellerFromStorage?.id ?? sellerFromStorage?.seller_id ?? null;
-
   if (!id) {
     const err: any = new Error("No seller id available");
     err.status = 401;
     throw err;
   }
-
   // First try protected seller-specific endpoint
   try {
     const url1 = `${API_BASE}/api/seller/${encodeURIComponent(
@@ -200,7 +176,6 @@ export async function fetchSellerProducts(sellerId?: string) {
           }
         : { "Content-Type": "application/json" },
     });
-
     if (res1.ok) {
       const data = await res1.json().catch(() => []);
       // If backend returns { products: [...] } normalize
@@ -210,7 +185,6 @@ export async function fetchSellerProducts(sellerId?: string) {
   } catch (e) {
     // ignore and try fallback
   }
-
   // Fallback to public products endpoint using query param
   try {
     const url2 = `${API_BASE}/api/products?sellerId=${encodeURIComponent(
@@ -219,12 +193,10 @@ export async function fetchSellerProducts(sellerId?: string) {
     const res2 = await fetch(url2, {
       headers: { "Content-Type": "application/json" },
     });
-
     if (res2.ok) {
       const data = await res2.json().catch(() => []);
       return Array.isArray(data) ? data : data?.products ?? [];
     }
-
     // final: throw a helpful error with backend message if available
     const body = await res2.json().catch(() => ({}));
     const err: any = new Error(body?.message || "Failed to fetch products");
@@ -234,7 +206,6 @@ export async function fetchSellerProducts(sellerId?: string) {
     throw err;
   }
 }
-
 /**
  * Log out seller (clear tokens + seller) and redirect to login page.
  */
@@ -248,7 +219,6 @@ export function logoutSeller(redirect = true) {
     window.location.href = "/login";
   }
 }
-
 /**
  * Return current seller id if available (string | null)
  */
@@ -257,7 +227,6 @@ export function getCurrentSellerId(): string | null {
   if (!s) return null;
   return String(s.id ?? s.seller_id ?? s.sellerId ?? "");
 }
-
 export async function addSellerProduct(payload: {
   title: string;
   price: number | string;
@@ -273,24 +242,20 @@ export async function addSellerProduct(payload: {
     err.status = 401;
     throw err;
   }
-
   const fd = new FormData();
   fd.append("title", String(payload.title));
   fd.append("price", String(payload.price));
   fd.append("description", String(payload.description));
   fd.append("category", payload.category);
   fd.append("isActive", String(payload.isActive ?? true));
-
   if (payload.imageUrls && payload.imageUrls.length > 0) {
     fd.append("imageUrls", JSON.stringify(payload.imageUrls));
   }
-
   if (payload.files && payload.files.length > 0) {
     for (const f of payload.files) {
       fd.append("images", f, f.name);
     }
   }
-
   const res = await fetch(`${API_BASE}/api/seller/products`, {
     method: "POST",
     headers: {
@@ -299,17 +264,89 @@ export async function addSellerProduct(payload: {
     },
     body: fd,
   });
-
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err: any = new Error(data?.message || "Failed to add product");
     err.status = data?.status || res.status;
     throw err;
   }
-
   return data;
 }
-
+export async function updateSellerProduct(
+  productId: string,
+  payload: {
+    title: string;
+    price: number | string;
+    description: string;
+    category: string;
+    isActive?: boolean;
+    imageUrls?: string[]; // kept + pasted urls
+    files?: File[]; // new uploaded files
+  }
+) {
+  const token = getAuthToken();
+  if (!token) {
+    const err: any = new Error("Not authenticated");
+    err.status = 401;
+    throw err;
+  }
+  const fd = new FormData();
+  fd.append("title", String(payload.title));
+  fd.append("price", String(payload.price));
+  fd.append("description", String(payload.description));
+  fd.append("category", payload.category);
+  fd.append("isActive", String(payload.isActive ?? true));
+  if (payload.imageUrls && payload.imageUrls.length > 0) {
+    fd.append("imageUrls", JSON.stringify(payload.imageUrls));
+  }
+  if (payload.files && payload.files.length > 0) {
+    for (const f of payload.files) {
+      fd.append("images", f, f.name);
+    }
+  }
+  const res = await fetch(
+    `${API_BASE}/api/seller/products/${encodeURIComponent(productId)}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        // DO NOT set Content-Type — the browser will set the multipart boundary
+      },
+      body: fd,
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to update product");
+    err.status = data?.status || res.status;
+    throw err;
+  }
+  return data;
+}
+export async function deleteSellerProduct(productId: string) {
+  const token = getAuthToken();
+  if (!token) {
+    const err: any = new Error("Not authenticated");
+    err.status = 401;
+    throw err;
+  }
+  const res = await fetch(
+    `${API_BASE}/api/seller/products/${encodeURIComponent(productId)}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to delete product");
+    err.status = data?.status || res.status;
+    throw err;
+  }
+  return data;
+}
 /**
  * Fetch public products
  * optional query params: sellerId, search
@@ -335,7 +372,6 @@ export async function fetchProducts(params?: {
   }
   return Array.isArray(data) ? data : data?.products ?? [];
 }
-
 /**
  * Fetch single product by ID (public endpoint)
  */

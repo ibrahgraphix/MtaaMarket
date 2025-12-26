@@ -19,6 +19,7 @@ import {
   fetchSellerProducts,
   getAuthToken,
   logoutSeller,
+  deleteSellerProduct,
 } from "../services/api";
 
 type Product = {
@@ -103,11 +104,18 @@ export function SellerDashboard() {
     );
   };
 
-  const deleteProduct = (productId: string | number) => {
+  const deleteProduct = async (productId: string | number) => {
     if (!confirm("Are you sure you want to delete this product?")) return;
-    setProducts((prev) =>
-      prev.filter((p) => String(p.id) !== String(productId))
-    );
+    try {
+      await deleteSellerProduct(String(productId));
+      setProducts((prev) =>
+        prev.filter((p) => String(p.id) !== String(productId))
+      );
+      alert("Product deleted successfully!");
+    } catch (err: any) {
+      console.error("Delete failed:", err);
+      alert(err?.message || "Failed to delete product");
+    }
   };
 
   const totalViews = products.reduce((sum, p) => sum + (p.views || 0), 0);

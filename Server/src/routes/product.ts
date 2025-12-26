@@ -1,15 +1,12 @@
-// src/routes/products.routes.ts (added GET /products/:id)
+// src/routes/products.routes.ts
 import express from "express";
 import multer from "multer";
 import * as productController from "../controllers/productController";
 import * as productService from "../services/productService";
 import { requireAuth } from "../middlewares/authMiddleware";
-
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
-
 router.get("/products", productController.listProducts);
-
 // New: Fetch single product by ID (public)
 router.get("/products/:id", async (req, res, next) => {
   try {
@@ -23,14 +20,23 @@ router.get("/products/:id", async (req, res, next) => {
     next(err);
   }
 });
-
 router.post(
   "/seller/products",
   requireAuth,
   upload.array("images", 8),
   productController.createProduct
 );
-
+router.put(
+  "/seller/products/:id",
+  requireAuth,
+  upload.array("images", 8),
+  productController.updateProduct
+);
+router.delete(
+  "/seller/products/:id",
+  requireAuth,
+  productController.deleteProduct
+);
 router.get("/seller/:id/products", async (req, res, next) => {
   try {
     const sellerId = req.params.id; // string UUID
@@ -41,5 +47,4 @@ router.get("/seller/:id/products", async (req, res, next) => {
     next(err);
   }
 });
-
 export default router;
