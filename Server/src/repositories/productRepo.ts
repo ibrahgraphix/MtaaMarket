@@ -1,0 +1,159 @@
+// src/repositories/product.repository.ts (minor tweak for single product query)
+import { supabase } from "../lib/supabase";
+import {
+  ProductRow,
+  ProductImageRow,
+  CategoryRow,
+  SellerRow,
+} from "../models/product";
+
+export async function findCategoryByName(
+  name: string
+): Promise<CategoryRow | null> {
+  // Use ilike for case-insensitive partial match (e.g., "Phones" matches "Mobile Phones")
+  const { data, error } = await supabase
+    .from("categories") // Note: Removed type here for join compatibility
+    .select("*")
+    .ilike("name", `%${name}%`) // Partial match for flexibility
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Category lookup error:", error); // Log for debugging
+    throw error;
+  }
+  return data ?? null;
+}
+
+export async function insertProduct(product: ProductRow) {
+  const { data, error } = await supabase
+    .from("products")
+    .insert([product])
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Product insert error:", error); // Log for debugging
+    throw error;
+  }
+  return data;
+}
+
+export async function updateProduct(
+  productId: string,
+  payload: Partial<ProductRow>
+) {
+  const { data, error } = await supabase
+    .from("products")
+    .update(payload)
+    .eq("id", productId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Product update error:", error); // Log for debugging
+    throw error;
+  }
+  return data;
+}
+
+export async function insertProductImages(images: ProductImageRow[]) {
+  const { data, error } = await supabase
+    .from("product_images")
+    .insert(images)
+    .select();
+
+  if (error) {
+    console.error("Product images insert error:", error); // Log for debugging
+    throw error;
+  }
+  return data;
+}
+
+export async function deleteProductImagesByProduct(productId: string) {
+  const { error } = await supabase
+    .from("product_images")
+    .delete()
+    .eq("product_id", productId);
+
+  if (error) {
+    console.error("Delete product images error:", error); // Log for debugging
+    throw error;
+  }
+  return true;
+}
+
+export async function getProducts(filters: {
+  sellerId?: string | null;
+  search?: string;
+  categoryId?: string | null;
+}) {
+  const { sellerId, search } = filters;
+  // fetch products (active & not blocked)
+  let query = supabase
+    .from("products")
+    .select(
+      `
+      id, seller_id, category_id, title, price, description, is_active, is_blocked, views_count, created_at, updated_at,
+      categories!inner(name)
+    `
+    )
+    .eq("is_active", true)
+    .eq("is_blocked", false);
+
+  if (sellerId) query = query.eq("seller_id", sellerId);
+  if (search) query = query.ilike("title", `%${search}%`);
+
+  const { data, error } = await query;
+  if (error) {
+    console.error("Get products error:", error); // Log for debugging
+    throw error;
+  }
+  return data ?? [];
+}
+
+export async function getProductImagesForProducts(productIds: string[]) {
+  if (productIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("product_images")
+    .select("*")
+    .in("product_id", productIds)
+    .order("position", { ascending: true });
+  if (error) {
+    console.error("Get product images error:", error); // Log for debugging
+    throw error;
+  }
+  return data ?? [];
+}
+
+export async function getSellersByIds(sellerIds: string[]) {
+  if (sellerIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("sellers")
+    .select("*")
+    .in("id", sellerIds);
+  if (error) {
+    console.error("Get sellers error:", error); // Log for debugging
+    throw error;
+  }
+  return data ?? [];
+}
+
+export async function findProductById(productId: string) {
+  const { data, error } = await supabase
+    .from("products")
+    .select(
+      `
+      id, seller_id, category_id, title, price, description, is_active, is_blocked, views_count, created_at, updated_at,
+      categories!inner(name)
+    `
+    )
+    .eq("id", productId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Find product error:", error); // Log for debugging
+    throw error;
+  }
+  return data ?? null;
+}
