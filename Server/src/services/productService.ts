@@ -310,6 +310,23 @@ export async function getProductById(productId: string) {
   }
 }
 /**
+ * Increment product view count (public)
+ */
+export async function incrementProductView(productId: string) {
+  try {
+    const updatedProduct = await repo.incrementProductViews(productId);
+    if (!updatedProduct) {
+      const err: any = new Error("Product not found");
+      err.status = 404;
+      throw err;
+    }
+    return { success: true, views: updatedProduct.views_count };
+  } catch (err: any) {
+    console.error("Increment product view in service failed:", err);
+    throw err;
+  }
+}
+/**
  * Fetch sellers with additional computed fields (product_count, profile_views)
  */
 async function getSellersWithCounts(sellerIds: string[]) {

@@ -1,8 +1,8 @@
 // src/components/products/ProductCard.tsx
 import React from "react";
+import { Link } from "react-router-dom";
 import { MapPin, Eye } from "lucide-react";
 import { formatPrice } from "../../utils/helpers";
-
 interface ProductCardProps {
   product: {
     id?: string | number;
@@ -27,7 +27,6 @@ interface ProductCardProps {
   } | null;
   onClick?: (id: string | number | undefined) => void;
 }
-
 function formatDateShort(dateStr?: string | null) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
@@ -37,27 +36,20 @@ function formatDateShort(dateStr?: string | null) {
   const year = d.getFullYear();
   return `${day}/${month}/${year}`;
 }
-
 export function ProductCard({ product, seller, onClick }: ProductCardProps) {
   const firstImage = product?.images?.[0] || "/placeholder-image.jpg";
   const title = product?.title || "Untitled product";
   const priceNumber = Number(product?.price ?? 0);
   const priceLabel = formatPrice(Number.isNaN(priceNumber) ? 0 : priceNumber);
-
   const shopName = seller?.shop_name || "Seller";
-
   // Determine location as "City, Street" using seller if product doesn't have it
   const city = product?.city || seller?.city || "Unknown city";
   const street =
     product?.street || seller?.street || product?.location || "Unknown street";
   const location = `${city}, ${street}`;
-
   const views = Math.max(0, Math.floor(Number(product?.views_count ?? 0)));
-
   const created = formatDateShort(product?.created_at);
-
   const handleClick = () => onClick?.(product?.id);
-
   return (
     <div
       className="bg-white rounded-lg shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
@@ -82,7 +74,6 @@ export function ProductCard({ product, seller, onClick }: ProductCardProps) {
           }}
         />
       </div>
-
       {/* Content area */}
       <div className="p-3">
         <div className="flex items-start gap-3">
@@ -95,16 +86,16 @@ export function ProductCard({ product, seller, onClick }: ProductCardProps) {
             >
               {title}
             </h3>
-
-            {/* Company name */}
-            <div
-              className="text-gray-700 mb-1 truncate"
+            {/* Company name - Now clickable */}
+            <Link
+              to={`/seller/${seller?.id}`}
+              className="text-gray-700 mb-1 truncate block hover:text-green-600 transition-colors"
               style={{ fontSize: "0.85rem" }}
               title={shopName}
+              onClick={(e) => e.stopPropagation()}
             >
               {shopName}
-            </div>
-
+            </Link>
             {/* Price */}
             <div
               className="text-green-600 font-semibold mb-1"
@@ -112,7 +103,6 @@ export function ProductCard({ product, seller, onClick }: ProductCardProps) {
             >
               {priceLabel}
             </div>
-
             {/* Location with smaller icon */}
             <div
               className="flex items-center gap-1 text-gray-500 mb-1"
@@ -121,13 +111,11 @@ export function ProductCard({ product, seller, onClick }: ProductCardProps) {
               <MapPin className="w-3 h-3 text-gray-400" />
               <span className="truncate">{location}</span>
             </div>
-
             {/* Date */}
             <div className="text-gray-400" style={{ fontSize: "0.68rem" }}>
               {created ? `Posted ${created}` : ""}
             </div>
           </div>
-
           {/* Right: views */}
           <div className="flex-shrink-0 flex flex-col items-center justify-start ml-2 pt-1">
             <div className="flex items-center gap-2 text-gray-700">

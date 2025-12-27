@@ -158,3 +158,20 @@ export async function listProducts(
     next(err);
   }
 }
+export async function incrementView(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const productId = req.params.id;
+    if (!productId) {
+      return res.status(400).json({ message: "Product ID required" });
+    }
+    const result = await productService.incrementProductView(productId);
+    res.json(result);
+  } catch (err: any) {
+    console.error("Increment view failed:", err); // Log for debugging
+    next(err);
+  }
+}

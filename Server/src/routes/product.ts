@@ -20,6 +20,8 @@ router.get("/products/:id", async (req, res, next) => {
     next(err);
   }
 });
+// New: Increment product view (public, no auth)
+router.post("/products/:id/view", productController.incrementView);
 router.post(
   "/seller/products",
   requireAuth,

@@ -50,6 +50,30 @@ export async function updateProduct(
   }
   return data;
 }
+export async function incrementProductViews(productId: string) {
+  // Fetch current views_count to increment (simple, but note: potential race condition in high concurrency)
+  const { data: currentProduct, error: fetchError } = await supabase
+    .from("products")
+    .select("views_count")
+    .eq("id", productId)
+    .single();
+  if (fetchError || !currentProduct) {
+    console.error("Failed to fetch product for view increment:", fetchError);
+    throw fetchError || new Error("Product not found");
+  }
+  const newViews = (currentProduct.views_count || 0) + 1;
+  const { data: updatedProduct, error: updateError } = await supabase
+    .from("products")
+    .update({ views_count: newViews })
+    .eq("id", productId)
+    .select()
+    .single();
+  if (updateError) {
+    console.error("Failed to update product views:", updateError);
+    throw updateError;
+  }
+  return updatedProduct;
+}
 export async function deleteProduct(productId: string) {
   const { error } = await supabase
     .from("products")

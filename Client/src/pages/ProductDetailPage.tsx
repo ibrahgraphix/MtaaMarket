@@ -12,8 +12,7 @@ import {
   copyToClipboard,
   generateShareText,
 } from "../utils/helpers";
-import { fetchProduct } from "../services/api";
-
+import { fetchProduct, incrementProductView } from "../services/api";
 export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -22,14 +21,12 @@ export function ProductDetailPage() {
   const [seller, setSeller] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
     if (!id) {
       setError("No product ID provided");
       setLoading(false);
       return;
     }
-
     async function loadProduct() {
       try {
         setLoading(true);
@@ -37,7 +34,6 @@ export function ProductDetailPage() {
         const fetchedProduct = await fetchProduct(id);
         console.log("Fetched product:", fetchedProduct); // Debug log
         setProduct(fetchedProduct);
-
         // Seller is enriched in fetchedProduct
         const enrichedSeller = fetchedProduct?.seller;
         if (enrichedSeller) {
@@ -61,9 +57,52 @@ export function ProductDetailPage() {
         setLoading(false);
       }
     }
-
     loadProduct();
   }, [id]);
+
+  useEffect(() => {
+    if (!product || !id) return;
+
+    const viewedKey = `viewed_product_${id}`;
+    const lastViewedStr = localStorage.getItem(viewedKey);
+    const now = Date.now();
+    const oneDayMs = 24 * 60 * 60 * 1000;
+    const lastViewed = lastViewedStr ? parseInt(lastViewedStr, 10) : 0;
+
+    if (!lastViewedStr || now - lastViewed > oneDayMs) {
+      const incrementViewIfNeeded = async () => {
+        try {
+          await incrementProductView(id);
+          localStorage.setItem(viewedKey, now.toString());
+          try {
+            const updatedProduct = await fetchProduct(id);
+            setProduct(updatedProduct);
+            const enrichedSeller = updatedProduct?.seller;
+            if (enrichedSeller) {
+              setSeller({
+                ...enrichedSeller,
+                shop_name: enrichedSeller.shop_name,
+                bio: enrichedSeller.bio,
+                city: enrichedSeller.city,
+                region: enrichedSeller.region,
+                whatsapp_number: enrichedSeller.whatsapp_number,
+                phone_number:
+                  enrichedSeller.phone_number || enrichedSeller.whatsapp_number,
+                product_count: enrichedSeller.product_count || 0,
+                profile_views: enrichedSeller.profile_views || 0,
+              });
+            }
+          } catch (refetchErr) {
+            console.error("Refetch failed after increment", refetchErr);
+          }
+        } catch (incErr) {
+          console.error("Failed to increment product view", incErr);
+          // Do not set localStorage on failure to allow retry on refresh
+        }
+      };
+      incrementViewIfNeeded();
+    }
+  }, [product, id]);
 
   if (loading) {
     return (
@@ -74,7 +113,6 @@ export function ProductDetailPage() {
       </div>
     );
   }
-
   if (error || !product) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -90,7 +128,6 @@ export function ProductDetailPage() {
       </div>
     );
   }
-
   const handleCopyLink = async () => {
     const text = generateShareText(product.title, product.id);
     const success = await copyToClipboard(text);
@@ -99,7 +136,6 @@ export function ProductDetailPage() {
       setShowShareMenu(false);
     }
   };
-
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -143,7 +179,6 @@ export function ProductDetailPage() {
           </div>
         </div>
       </header>
-
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="grid lg:grid-cols-2 gap-8">
           {/* Left Column - Images */}
@@ -153,7 +188,6 @@ export function ProductDetailPage() {
               productName={product.title}
             />
           </div>
-
           {/* Right Column - Details */}
           <div className="space-y-6">
             {/* Product Info */}
@@ -162,7 +196,6 @@ export function ProductDetailPage() {
               <div className="text-green-600 mb-4">
                 {formatPrice(product.price)}
               </div>
-
               <div className="flex flex-wrap gap-4 text-sm text-gray-600 mb-4">
                 <div className="flex items-center gap-1">
                   <Tag className="w-4 h-4" />
@@ -177,7 +210,6 @@ export function ProductDetailPage() {
                   <span>Posted {formatDate(product.created_at)}</span>
                 </div>
               </div>
-
               <div>
                 <h2 className="text-gray-900 mb-2">Description</h2>
                 <p className="text-gray-600 whitespace-pre-line">
@@ -185,7 +217,6 @@ export function ProductDetailPage() {
                 </p>
               </div>
             </div>
-
             {/* Seller Info */}
             {seller && (
               <div>
@@ -193,7 +224,6 @@ export function ProductDetailPage() {
                 <SellerCard seller={seller} />
               </div>
             )}
-
             {/* Contact Actions - Sticky on Mobile */}
             <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 lg:static lg:border-0 lg:p-0">
               <div className="max-w-7xl mx-auto grid grid-cols-2 gap-3">

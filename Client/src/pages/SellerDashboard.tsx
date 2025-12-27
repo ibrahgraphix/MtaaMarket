@@ -1,5 +1,5 @@
 // src/pages/SellerDashboard.tsx
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -21,7 +21,6 @@ import {
   logoutSeller,
   deleteSellerProduct,
 } from "../services/api";
-
 type Product = {
   id: string | number;
   name: string;
@@ -32,70 +31,67 @@ type Product = {
   created_at?: string;
   isActive?: boolean;
 };
-
 export function SellerDashboard() {
   const navigate = useNavigate();
   const [seller, setSeller] = useState<any | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-
   const sField = (key1: string, key2?: string) => {
     if (!seller) return undefined;
     return seller[key1] ?? (key2 ? seller[key2] : undefined);
   };
-
   const shopName = () =>
     sField("shop_name", "shopName") ??
     sField("shopName", "shop_name") ??
     sField("shopName") ??
     "My Shop";
-
   const profileViews = () =>
     sField("profile_views", "profileViews") ?? sField("profileViews") ?? 0;
-
   const productLimit = () =>
     sField("max_products", "maxProducts") ?? sField("maxProducts") ?? 15;
-
+  const loadProducts = useCallback(async () => {
+    try {
+      const loggedSeller = getSeller();
+      if (!loggedSeller) return;
+      const fetched = await fetchSellerProducts(
+        String(
+          loggedSeller.id ?? loggedSeller.seller_id ?? loggedSeller.sellerId
+        )
+      );
+      const normalized: Product[] = (fetched || []).map((p: any) => ({
+        id: p.id ?? p.product_id ?? p._id,
+        name: p.name ?? p.title ?? "Unnamed product",
+        images: p.images ?? p.photos ?? (p.image ? [p.image] : []),
+        price: p.price ?? Number(p.amount ?? 0),
+        views: p.views_count ?? p.views ?? p.view_count ?? 0,
+        createdAt: p.createdAt ?? p.created_at ?? p.created ?? undefined,
+        isActive: (p.isActive ?? p.is_active ?? true) as boolean,
+      }));
+      setProducts(normalized);
+    } catch (err) {
+      console.error("Failed fetching seller products", err);
+    }
+  }, []);
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       const loggedSeller = getSeller();
       const token = getAuthToken();
-
       if (!loggedSeller || !token) {
         navigate("/login");
         return;
       }
-
       setSeller(loggedSeller);
-
-      try {
-        const fetched = await fetchSellerProducts(
-          String(
-            loggedSeller.id ?? loggedSeller.seller_id ?? loggedSeller.sellerId
-          )
-        );
-        const normalized: Product[] = (fetched || []).map((p: any) => ({
-          id: p.id ?? p.product_id ?? p._id,
-          name: p.name ?? p.title ?? "Unnamed product",
-          images: p.images ?? p.photos ?? (p.image ? [p.image] : []),
-          price: p.price ?? Number(p.amount ?? 0),
-          views: p.views ?? p.view_count ?? 0,
-          createdAt: p.createdAt ?? p.created_at ?? p.created ?? undefined,
-          isActive: (p.isActive ?? p.is_active ?? true) as boolean,
-        }));
-        setProducts(normalized);
-      } catch (err) {
-        console.error("Failed fetching seller products", err);
-        setProducts([]); // keep UI usable — show zeros/empty state
-      } finally {
-        setLoading(false);
-      }
+      await loadProducts();
+      setLoading(false);
     };
-
     load();
-  }, [navigate]);
-
+    // Poll every 30 seconds to refresh views
+    const interval = setInterval(() => {
+      loadProducts();
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [navigate, loadProducts]);
   const toggleProductStatus = (productId: string | number) => {
     setProducts((prev) =>
       prev.map((p) =>
@@ -103,7 +99,6 @@ export function SellerDashboard() {
       )
     );
   };
-
   const deleteProduct = async (productId: string | number) => {
     if (!confirm("Are you sure you want to delete this product?")) return;
     try {
@@ -117,10 +112,8 @@ export function SellerDashboard() {
       alert(err?.message || "Failed to delete product");
     }
   };
-
   const totalViews = products.reduce((sum, p) => sum + (p.views || 0), 0);
   const activeProducts = products.filter((p) => p.isActive).length;
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -128,11 +121,9 @@ export function SellerDashboard() {
       </div>
     );
   }
-
   return (
     <div className="min-h-screen bg-gray-50 pb-20 sm:pb-0">
       <Header showSearch={false} isAuthenticated={true} />
-
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Dashboard Header */}
         <div className="mb-6 flex items-start justify-between">
@@ -140,7 +131,6 @@ export function SellerDashboard() {
             <h1 className="text-gray-900 mb-1">Seller Dashboard</h1>
             <p className="text-gray-600">{shopName()}</p>
           </div>
-
           <div className="flex items-center gap-3">
             <button
               onClick={() => {
@@ -155,7 +145,6 @@ export function SellerDashboard() {
             </button>
           </div>
         </div>
-
         {/* Stats Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div className="bg-white rounded-lg shadow-sm p-4">
@@ -171,7 +160,6 @@ export function SellerDashboard() {
               </div>
             </div>
           </div>
-
           <div className="bg-white rounded-lg shadow-sm p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
@@ -183,7 +171,6 @@ export function SellerDashboard() {
               </div>
             </div>
           </div>
-
           <div className="bg-white rounded-lg shadow-sm p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -195,7 +182,6 @@ export function SellerDashboard() {
               </div>
             </div>
           </div>
-
           <div className="bg-white rounded-lg shadow-sm p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
@@ -208,7 +194,6 @@ export function SellerDashboard() {
             </div>
           </div>
         </div>
-
         {/* Add Product Button */}
         <div className="mb-6">
           <Link
@@ -231,7 +216,6 @@ export function SellerDashboard() {
             <span>Add New Product</span>
           </Link>
         </div>
-
         {/* Products List */}
         <div>
           <h2 className="text-gray-900 mb-4">My Products</h2>
@@ -271,7 +255,6 @@ export function SellerDashboard() {
                       </div>
                     )}
                   </div>
-
                   {/* Product Info */}
                   <div className="flex-1 min-w-0">
                     <h3 className="text-gray-900 mb-1 line-clamp-1">
@@ -296,25 +279,8 @@ export function SellerDashboard() {
                       </span>
                     </div>
                   </div>
-
                   {/* Actions */}
                   <div className="flex flex-col gap-2">
-                    <button
-                      onClick={() => toggleProductStatus(product.id)}
-                      className={`p-2 rounded-lg transition-colors ${
-                        product.isActive
-                          ? "bg-green-100 text-green-600 hover:bg-green-200"
-                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                      }`}
-                      title={product.isActive ? "Deactivate" : "Activate"}
-                    >
-                      {product.isActive ? (
-                        <Power className="w-5 h-5" />
-                      ) : (
-                        <PowerOff className="w-5 h-5" />
-                      )}
-                    </button>
-
                     <Link
                       to={`/seller/product/edit/${product.id}`}
                       className="p-2 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition-colors"
@@ -322,7 +288,6 @@ export function SellerDashboard() {
                     >
                       <Edit className="w-5 h-5" />
                     </Link>
-
                     <button
                       onClick={() => deleteProduct(product.id)}
                       className="p-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors"
@@ -337,7 +302,6 @@ export function SellerDashboard() {
           )}
         </div>
       </main>
-
       <BottomNav />
     </div>
   );

@@ -388,3 +388,22 @@ export async function fetchProduct(productId: string) {
   }
   return data; // Expect { product: { ... with images, seller, category } }
 }
+/**
+ * Increment product view count (public endpoint, no auth required)
+ */
+export async function incrementProductView(productId: string) {
+  const url = `${API_BASE}/api/products/${encodeURIComponent(productId)}/view`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to increment view");
+    err.status = res.status;
+    throw err;
+  }
+  return data; // Expect { success: true, views: updated_count } or similar
+}
