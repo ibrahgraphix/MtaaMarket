@@ -1,4 +1,4 @@
-// services/authService.ts
+// src/services/authService.ts
 import sellerRepo from "../repositories/sellerRepo";
 import { hashPassword, comparePassword } from "../utils/hash";
 import { signJwt } from "../utils/jwt";
@@ -73,7 +73,8 @@ async function completeSellerProfile(
 }
 
 /**
- * New: login by phone only (allow login even if profile incomplete)
+ * login by phone only (allow login even if profile incomplete)
+ * -- NEW: block login if seller.is_blocked === true
  */
 async function loginSellerByPhone(
   phone: string,
@@ -84,6 +85,14 @@ async function loginSellerByPhone(
     const err: any = new Error("Seller not found");
     err.status = 404;
     err.errorCode = 100;
+    throw err;
+  }
+
+  // NEW: prevent blocked sellers from logging in
+  if ((seller as any).is_blocked === true) {
+    const err: any = new Error("Account blocked. Contact support.");
+    err.status = 403;
+    err.errorCode = 102; // optional custom code
     throw err;
   }
 

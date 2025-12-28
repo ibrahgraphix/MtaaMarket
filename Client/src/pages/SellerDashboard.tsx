@@ -1,4 +1,3 @@
-// src/pages/SellerDashboard.tsx
 import React, { useEffect, useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -8,7 +7,6 @@ import {
   Eye,
   TrendingUp,
   Package,
-  Power,
   PowerOff,
 } from "lucide-react";
 import { Header } from "../components/layout/Header";
@@ -20,7 +18,9 @@ import {
   getAuthToken,
   logoutSeller,
   deleteSellerProduct,
+  fetchSellerProfile,
 } from "../services/api";
+
 type Product = {
   id: string | number;
   name: string;
@@ -31,24 +31,30 @@ type Product = {
   created_at?: string;
   isActive?: boolean;
 };
+
 export function SellerDashboard() {
   const navigate = useNavigate();
   const [seller, setSeller] = useState<any | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+
   const sField = (key1: string, key2?: string) => {
     if (!seller) return undefined;
     return seller[key1] ?? (key2 ? seller[key2] : undefined);
   };
+
   const shopName = () =>
     sField("shop_name", "shopName") ??
     sField("shopName", "shop_name") ??
     sField("shopName") ??
     "My Shop";
+
   const profileViews = () =>
     sField("profile_views", "profileViews") ?? sField("profileViews") ?? 0;
+
   const productLimit = () =>
     sField("max_products", "maxProducts") ?? sField("maxProducts") ?? 15;
+
   const loadProducts = useCallback(async () => {
     try {
       const loggedSeller = getSeller();
@@ -72,6 +78,23 @@ export function SellerDashboard() {
       console.error("Failed fetching seller products", err);
     }
   }, []);
+
+  const loadSellerProfile = useCallback(async () => {
+    try {
+      const loggedSeller = getSeller();
+      if (!loggedSeller) return;
+      const sellerId = String(
+        loggedSeller.id ?? loggedSeller.seller_id ?? loggedSeller.sellerId
+      );
+      const profile = await fetchSellerProfile(sellerId);
+      // fetchSellerProfile returns either seller object or {} - merge with local stored seller
+      const merged = { ...(loggedSeller || {}), ...(profile || {}) };
+      setSeller(merged);
+    } catch (err) {
+      console.error("Failed fetching seller profile", err);
+    }
+  }, []);
+
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -81,17 +104,22 @@ export function SellerDashboard() {
         navigate("/login");
         return;
       }
+      // set initial seller from storage immediately for instant UI
       setSeller(loggedSeller);
-      await loadProducts();
+      // load products and remote profile
+      await Promise.all([loadProducts(), loadSellerProfile()]);
       setLoading(false);
     };
     load();
-    // Poll every 30 seconds to refresh views
+
+    // Poll every 30 seconds to refresh products and seller profile
     const interval = setInterval(() => {
       loadProducts();
+      loadSellerProfile();
     }, 30000);
     return () => clearInterval(interval);
-  }, [navigate, loadProducts]);
+  }, [navigate, loadProducts, loadSellerProfile]);
+
   const toggleProductStatus = (productId: string | number) => {
     setProducts((prev) =>
       prev.map((p) =>
@@ -99,6 +127,7 @@ export function SellerDashboard() {
       )
     );
   };
+
   const deleteProduct = async (productId: string | number) => {
     if (!confirm("Are you sure you want to delete this product?")) return;
     try {
@@ -112,8 +141,10 @@ export function SellerDashboard() {
       alert(err?.message || "Failed to delete product");
     }
   };
+
   const totalViews = products.reduce((sum, p) => sum + (p.views || 0), 0);
   const activeProducts = products.filter((p) => p.isActive).length;
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -121,6 +152,7 @@ export function SellerDashboard() {
       </div>
     );
   }
+
   return (
     <div className="min-h-screen bg-gray-50 pb-20 sm:pb-0">
       <Header showSearch={false} isAuthenticated={true} />
@@ -145,6 +177,7 @@ export function SellerDashboard() {
             </button>
           </div>
         </div>
+
         {/* Stats Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div className="bg-white rounded-lg shadow-sm p-4">
@@ -160,28 +193,31 @@ export function SellerDashboard() {
               </div>
             </div>
           </div>
+
           <div className="bg-white rounded-lg shadow-sm p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                <Power className="w-5 h-5 text-green-600" />
+                <PowerOff className="w-5 h-5 text-green-600" />
               </div>
               <div>
-                <p className="text-gray-600 text-sm">Active</p>
+                <p className="text-gray-600 text-sm">Active Products</p>
                 <p className="text-gray-900">{activeProducts}</p>
               </div>
             </div>
           </div>
+
           <div className="bg-white rounded-lg shadow-sm p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
                 <Eye className="w-5 h-5 text-purple-600" />
               </div>
               <div>
-                <p className="text-gray-600 text-sm">Total Views</p>
+                <p className="text-gray-600 text-sm">Products Views</p>
                 <p className="text-gray-900">{totalViews}</p>
               </div>
             </div>
           </div>
+
           <div className="bg-white rounded-lg shadow-sm p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
@@ -194,6 +230,7 @@ export function SellerDashboard() {
             </div>
           </div>
         </div>
+
         {/* Add Product Button */}
         <div className="mb-6">
           <Link
@@ -216,6 +253,7 @@ export function SellerDashboard() {
             <span>Add New Product</span>
           </Link>
         </div>
+
         {/* Products List */}
         <div>
           <h2 className="text-gray-900 mb-4">My Products</h2>
@@ -255,6 +293,7 @@ export function SellerDashboard() {
                       </div>
                     )}
                   </div>
+
                   {/* Product Info */}
                   <div className="flex-1 min-w-0">
                     <h3 className="text-gray-900 mb-1 line-clamp-1">
@@ -279,6 +318,7 @@ export function SellerDashboard() {
                       </span>
                     </div>
                   </div>
+
                   {/* Actions */}
                   <div className="flex flex-col gap-2">
                     <Link

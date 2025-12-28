@@ -1,6 +1,13 @@
-// repositories/sellerRepo.ts
+// src/repositories/sellerRepo.ts
 import { query } from "../utils/db";
 import { SellerInsertRow, SellerRow } from "../models/sellers";
+
+/**
+ * All ID-based queries below compare id::text = $1 so they are tolerant
+ * when the parameter is a UUID string, numeric string, or other text.
+ *
+ * This avoids Postgres trying to cast a numeric string to uuid and failing.
+ */
 
 async function create(data: SellerInsertRow): Promise<SellerRow> {
   const q = `
@@ -46,19 +53,24 @@ async function findByPhone(phone: string): Promise<SellerRow | null> {
   return res.rows[0] ?? null;
 }
 
-async function findById(id: number): Promise<SellerRow | null> {
+/**
+ * Tolerant findById: compare id::text to avoid uuid parse issues.
+ * Accepts either numeric or string input.
+ */
+async function findById(id: string | number): Promise<SellerRow | null> {
   const res = await query<SellerRow>(
-    "SELECT * FROM sellers WHERE id = $1 LIMIT 1",
-    [id]
+    "SELECT * FROM sellers WHERE id::text = $1 LIMIT 1",
+    [String(id)]
   );
   return res.rows[0] ?? null;
 }
 
 /**
  * Complete seller profile (update fields). Returns updated seller row.
+ * Use id::text in WHERE clause for robustness.
  */
 async function completeProfile(
-  sellerId: number,
+  sellerId: string | number,
   payload: {
     shop_name: string;
     shop_slug: string;
@@ -80,7 +92,7 @@ async function completeProfile(
       street = $7,
       is_profile_complete = true,
       updated_at = now()
-    WHERE id = $8
+    WHERE id::text = $8
     RETURNING *
   `;
   const values = [
@@ -91,17 +103,52 @@ async function completeProfile(
     payload.region ?? null,
     payload.city ?? null,
     payload.street ?? null,
-    sellerId,
+    String(sellerId),
   ];
   const res = await query<SellerRow>(q, values);
   return res.rows[0];
 }
 
-// Export as default object to match authService import
+/* ------------------------
+   New admin helper methods
+   ------------------------ */
+
+/**
+ * Return all sellers (admin use). Order by created_at desc.
+ */
+async function getAllSellers(): Promise<SellerRow[]> {
+  const q = `SELECT * FROM sellers ORDER BY created_at DESC`;
+  const res = await query<SellerRow>(q, []);
+  return res.rows ?? [];
+}
+
+/**
+ * Update is_blocked flag and return updated seller
+ * Use id::text for the WHERE clause.
+ */
+async function updateIsBlocked(
+  sellerId: string | number,
+  isBlocked: boolean
+): Promise<SellerRow> {
+  const q = `
+    UPDATE sellers SET
+      is_blocked = $1,
+      updated_at = now()
+    WHERE id::text = $2
+    RETURNING *
+  `;
+  const res = await query<SellerRow>(q, [isBlocked, String(sellerId)]);
+  return res.rows[0];
+}
+
+// Export as default object to match imports
 export default {
   create,
   findByEmail,
   findByPhone,
   findById,
   completeProfile,
+  // admin
+  getAllSellers,
+  updateIsBlocked,
 };

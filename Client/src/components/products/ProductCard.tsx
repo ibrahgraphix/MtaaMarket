@@ -1,4 +1,3 @@
-// src/components/products/ProductCard.tsx
 import React from "react";
 import { Link } from "react-router-dom";
 import { MapPin, Eye } from "lucide-react";
@@ -15,10 +14,18 @@ interface ProductCardProps {
     street?: string;
     region?: string;
     created_at?: string;
+    sellerId?: string | number;
+    seller_id?: string | number;
+    seller?: any;
+    shop_slug?: string;
     [key: string]: any;
   };
   seller?: {
     id?: string | number;
+    sellerId?: string | number;
+    seller_id?: string | number;
+    shop_slug?: string;
+    shopName?: string;
     shop_name?: string;
     city?: string;
     street?: string;
@@ -41,8 +48,31 @@ export function ProductCard({ product, seller, onClick }: ProductCardProps) {
   const title = product?.title || "Untitled product";
   const priceNumber = Number(product?.price ?? 0);
   const priceLabel = formatPrice(Number.isNaN(priceNumber) ? 0 : priceNumber);
-  const shopName = seller?.shop_name || "Seller";
-  // Determine location as "City, Street" using seller if product doesn't have it
+
+  // prefer many possible seller name fields
+  const shopName =
+    (seller && (seller.shopName ?? seller.shop_name ?? seller.shop_name)) ||
+    (product?.seller &&
+      (product.seller.shopName ?? product.seller.shop_name)) ||
+    "Seller";
+
+  // Determine seller identifier to use in link:
+  // prefer id-like fields, then slug fields
+  const sellerIdentifier =
+    seller?.id ??
+    seller?.sellerId ??
+    seller?.seller_id ??
+    seller?.shop_slug ??
+    seller?.shopSlug ??
+    product?.sellerId ??
+    product?.seller_id ??
+    product?.shop_slug ??
+    (product?.seller &&
+      (product.seller.id ??
+        product.seller.sellerId ??
+        product.seller.seller_id)) ??
+    "";
+
   const city = product?.city || seller?.city || "Unknown city";
   const street =
     product?.street || seller?.street || product?.location || "Unknown street";
@@ -50,6 +80,7 @@ export function ProductCard({ product, seller, onClick }: ProductCardProps) {
   const views = Math.max(0, Math.floor(Number(product?.views_count ?? 0)));
   const created = formatDateShort(product?.created_at);
   const handleClick = () => onClick?.(product?.id);
+
   return (
     <div
       className="bg-white rounded-lg shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
@@ -87,12 +118,20 @@ export function ProductCard({ product, seller, onClick }: ProductCardProps) {
               {title}
             </h3>
             {/* Company name - Now clickable */}
+            {/* Use encodeURIComponent for safety and stopPropagation so card click doesn't trigger */}
             <Link
-              to={`/seller/${seller?.id}`}
+              to={
+                sellerIdentifier
+                  ? `/seller/${encodeURIComponent(String(sellerIdentifier))}`
+                  : "/"
+              }
               className="text-gray-700 mb-1 truncate block hover:text-green-600 transition-colors"
               style={{ fontSize: "0.85rem" }}
               title={shopName}
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                // prevent parent card click from firing when clicking seller link
+                e.stopPropagation();
+              }}
             >
               {shopName}
             </Link>

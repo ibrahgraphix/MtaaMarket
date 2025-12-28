@@ -5,6 +5,8 @@ import cors from "cors";
 import routes from "./routes";
 import productsRoutes from "./routes/product";
 import { errorHandler } from "./middlewares/errorHandler";
+import sellerRoutes from "./routes/seller";
+import adminRouter from "./routes/admin";
 
 dotenv.config();
 
@@ -44,6 +46,8 @@ app.use("/", routes);
 app.use(errorHandler);
 //Products route
 app.use("/api", productsRoutes);
+app.use("/api", sellerRoutes);
+app.use("/api/admin", adminRouter);
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {

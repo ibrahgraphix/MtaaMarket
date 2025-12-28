@@ -6,22 +6,23 @@ import {
   CategoryRow,
   SellerRow,
 } from "../models/product";
+
 export async function findCategoryByName(
   name: string
 ): Promise<CategoryRow | null> {
-  // Use ilike for case-insensitive partial match (e.g., "Phones" matches "Mobile Phones")
   const { data, error } = await supabase
-    .from("categories") // Note: Removed type here for join compatibility
+    .from("categories")
     .select("*")
-    .ilike("name", `%${name}%`) // Partial match for flexibility
+    .ilike("name", `%${name}%`)
     .limit(1)
     .maybeSingle();
   if (error) {
-    console.error("Category lookup error:", error); // Log for debugging
+    console.error("Category lookup error:", error);
     throw error;
   }
   return data ?? null;
 }
+
 export async function insertProduct(product: ProductRow) {
   const { data, error } = await supabase
     .from("products")
@@ -29,11 +30,12 @@ export async function insertProduct(product: ProductRow) {
     .select()
     .single();
   if (error) {
-    console.error("Product insert error:", error); // Log for debugging
+    console.error("Product insert error:", error);
     throw error;
   }
   return data;
 }
+
 export async function updateProduct(
   productId: string,
   payload: Partial<ProductRow>
@@ -45,13 +47,13 @@ export async function updateProduct(
     .select()
     .single();
   if (error) {
-    console.error("Product update error:", error); // Log for debugging
+    console.error("Product update error:", error);
     throw error;
   }
   return data;
 }
+
 export async function incrementProductViews(productId: string) {
-  // Fetch current views_count to increment (simple, but note: potential race condition in high concurrency)
   const { data: currentProduct, error: fetchError } = await supabase
     .from("products")
     .select("views_count")
@@ -74,39 +76,43 @@ export async function incrementProductViews(productId: string) {
   }
   return updatedProduct;
 }
+
 export async function deleteProduct(productId: string) {
   const { error } = await supabase
     .from("products")
     .delete()
     .eq("id", productId);
   if (error) {
-    console.error("Delete product error:", error); // Log for debugging
+    console.error("Delete product error:", error);
     throw error;
   }
   return true;
 }
+
 export async function insertProductImages(images: ProductImageRow[]) {
   const { data, error } = await supabase
     .from("product_images")
     .insert(images)
     .select();
   if (error) {
-    console.error("Product images insert error:", error); // Log for debugging
+    console.error("Product images insert error:", error);
     throw error;
   }
   return data;
 }
+
 export async function deleteProductImagesByProduct(productId: string) {
   const { error } = await supabase
     .from("product_images")
     .delete()
     .eq("product_id", productId);
   if (error) {
-    console.error("Delete product images error:", error); // Log for debugging
+    console.error("Delete product images error:", error);
     throw error;
   }
   return true;
 }
+
 export async function getProducts(filters: {
   sellerId?: string | null;
   search?: string;
@@ -128,11 +134,12 @@ export async function getProducts(filters: {
   if (search) query = query.ilike("title", `%${search}%`);
   const { data, error } = await query;
   if (error) {
-    console.error("Get products error:", error); // Log for debugging
+    console.error("Get products error:", error);
     throw error;
   }
   return data ?? [];
 }
+
 export async function getProductImagesForProducts(productIds: string[]) {
   if (productIds.length === 0) return [];
   const { data, error } = await supabase
@@ -141,11 +148,12 @@ export async function getProductImagesForProducts(productIds: string[]) {
     .in("product_id", productIds)
     .order("position", { ascending: true });
   if (error) {
-    console.error("Get product images error:", error); // Log for debugging
+    console.error("Get product images error:", error);
     throw error;
   }
   return data ?? [];
 }
+
 export async function getSellersByIds(sellerIds: string[]) {
   if (sellerIds.length === 0) return [];
   const { data, error } = await supabase
@@ -153,11 +161,12 @@ export async function getSellersByIds(sellerIds: string[]) {
     .select("*")
     .in("id", sellerIds);
   if (error) {
-    console.error("Get sellers error:", error); // Log for debugging
+    console.error("Get sellers error:", error);
     throw error;
   }
   return data ?? [];
 }
+
 export async function findProductById(productId: string) {
   const { data, error } = await supabase
     .from("products")
@@ -170,8 +179,28 @@ export async function findProductById(productId: string) {
     .eq("id", productId)
     .maybeSingle();
   if (error) {
-    console.error("Find product error:", error); // Log for debugging
+    console.error("Find product error:", error);
     throw error;
   }
   return data ?? null;
+}
+
+/* -------------------------
+   Admin helper: get all products (no active/block filters)
+   ------------------------- */
+export async function adminGetAllProducts() {
+  const { data, error } = await supabase
+    .from("products")
+    .select(
+      `
+      id, seller_id, category_id, title, price, description, is_active, is_blocked, views_count, created_at, updated_at,
+      categories!inner(name)
+    `
+    )
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error("Admin get all products error:", error);
+    throw error;
+  }
+  return data ?? [];
 }

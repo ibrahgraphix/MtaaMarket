@@ -29,7 +29,6 @@ export async function signupSeller(payload: SignupPayload) {
     if (data?.sellerId) err.sellerId = data.sellerId;
     throw err;
   }
-  // keep for convenience (not used for registration anymore)
   try {
     if (data?.seller?.id) {
       localStorage.setItem(PENDING_SELLER_KEY, String(data.seller.id));
@@ -37,7 +36,7 @@ export async function signupSeller(payload: SignupPayload) {
   } catch {
     // ignore
   }
-  return data; // { message: "Seller created", seller: { ... } }
+  return data;
 }
 export async function loginSeller(phoneNumber: string, password: string) {
   const payload: LoginPayload = { phoneNumber, password };
@@ -57,6 +56,7 @@ export async function loginSeller(phoneNumber: string, password: string) {
   }
   return data; // { message: "Login successful", token, seller }
 }
+
 /**
  * Complete seller registration (protected endpoint).
  * IMPORTANT: This call will include Authorization: Bearer <token>.
@@ -131,7 +131,6 @@ export function clearSeller() {
     localStorage.removeItem(SELLER_KEY);
   } catch {}
 }
-/* pending seller helpers (kept for backward compatibility but no longer required) */
 export function setPendingSellerId(id: string) {
   try {
     localStorage.setItem(PENDING_SELLER_KEY, id);
@@ -163,7 +162,6 @@ export async function fetchSellerProducts(sellerId?: string) {
     err.status = 401;
     throw err;
   }
-  // First try protected seller-specific endpoint
   try {
     const url1 = `${API_BASE}/api/seller/${encodeURIComponent(
       String(id)
@@ -178,14 +176,9 @@ export async function fetchSellerProducts(sellerId?: string) {
     });
     if (res1.ok) {
       const data = await res1.json().catch(() => []);
-      // If backend returns { products: [...] } normalize
       return Array.isArray(data) ? data : data?.products ?? [];
     }
-    // If not ok, fall through to try public endpoint
-  } catch (e) {
-    // ignore and try fallback
-  }
-  // Fallback to public products endpoint using query param
+  } catch (e) {}
   try {
     const url2 = `${API_BASE}/api/products?sellerId=${encodeURIComponent(
       String(id)
@@ -197,7 +190,6 @@ export async function fetchSellerProducts(sellerId?: string) {
       const data = await res2.json().catch(() => []);
       return Array.isArray(data) ? data : data?.products ?? [];
     }
-    // final: throw a helpful error with backend message if available
     const body = await res2.json().catch(() => ({}));
     const err: any = new Error(body?.message || "Failed to fetch products");
     err.status = res2.status;
@@ -206,22 +198,15 @@ export async function fetchSellerProducts(sellerId?: string) {
     throw err;
   }
 }
-/**
- * Log out seller (clear tokens + seller) and redirect to login page.
- */
 export function logoutSeller(redirect = true) {
   try {
     clearAuthToken();
     clearSeller();
   } catch {}
   if (redirect) {
-    // Use location to force full reload and clear any in-memory state
     window.location.href = "/login";
   }
 }
-/**
- * Return current seller id if available (string | null)
- */
 export function getCurrentSellerId(): string | null {
   const s = getSeller();
   if (!s) return null;
@@ -260,7 +245,6 @@ export async function addSellerProduct(payload: {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
-      // DO NOT set Content-Type — the browser will set the multipart boundary
     },
     body: fd,
   });
@@ -310,7 +294,6 @@ export async function updateSellerProduct(
       method: "PUT",
       headers: {
         Authorization: `Bearer ${token}`,
-        // DO NOT set Content-Type — the browser will set the multipart boundary
       },
       body: fd,
     }
@@ -347,10 +330,6 @@ export async function deleteSellerProduct(productId: string) {
   }
   return data;
 }
-/**
- * Fetch public products
- * optional query params: sellerId, search
- */
 export async function fetchProducts(params?: {
   sellerId?: string;
   search?: string;
@@ -372,9 +351,6 @@ export async function fetchProducts(params?: {
   }
   return Array.isArray(data) ? data : data?.products ?? [];
 }
-/**
- * Fetch single product by ID (public endpoint)
- */
 export async function fetchProduct(productId: string) {
   const url = `${API_BASE}/api/products/${encodeURIComponent(productId)}`;
   const res = await fetch(url, {
@@ -388,9 +364,6 @@ export async function fetchProduct(productId: string) {
   }
   return data; // Expect { product: { ... with images, seller, category } }
 }
-/**
- * Increment product view count (public endpoint, no auth required)
- */
 export async function incrementProductView(productId: string) {
   const url = `${API_BASE}/api/products/${encodeURIComponent(productId)}/view`;
   const res = await fetch(url, {
@@ -405,5 +378,226 @@ export async function incrementProductView(productId: string) {
     err.status = res.status;
     throw err;
   }
-  return data; // Expect { success: true, views: updated_count } or similar
+  return data;
+}
+export async function incrementSellerProfileView(sellerId: string) {
+  if (!sellerId) {
+    const err: any = new Error("No seller id provided");
+    err.status = 400;
+    throw err;
+  }
+  const url = `${API_BASE}/api/seller/${encodeURIComponent(sellerId)}/view`;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err: any = new Error(
+        data?.message || "Failed to increment seller view"
+      );
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  } catch (err) {
+    throw err;
+  }
+}
+export async function fetchSellerProfile(sellerId?: string) {
+  const token = getAuthToken();
+  const sellerFromStorage = getSeller();
+  const id =
+    sellerId ?? sellerFromStorage?.id ?? sellerFromStorage?.seller_id ?? null;
+  if (!id) {
+    const err: any = new Error("No seller id available");
+    err.status = 401;
+    throw err;
+  }
+
+  try {
+    const url1 = `${API_BASE}/api/seller/${encodeURIComponent(String(id))}`;
+    const res1 = await fetch(url1, {
+      headers: token
+        ? {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          }
+        : { "Content-Type": "application/json" },
+    });
+    if (res1.ok) {
+      const data = await res1.json().catch(() => ({}));
+      return data?.seller ?? data ?? {};
+    }
+  } catch (e) {}
+
+  try {
+    const products = await fetchProducts({ sellerId: String(id) });
+    if (products && Array.isArray(products) && products.length > 0) {
+      const rawSeller = products[0]?.seller ??
+        products[0]?.shop ?? {
+          id: products[0].sellerId ?? products[0].seller_id ?? String(id),
+          shop_name: products[0].shop_name ?? products[0].shopName,
+          whatsapp_number:
+            products[0].whatsapp_number ?? products[0].whatsappNumber,
+          phone_number: products[0].phone ?? products[0].phone_number,
+          bio: products[0].seller_bio ?? products[0].bio,
+          city: products[0].city,
+          region: products[0].region,
+          street: products[0].street ?? products[0].location,
+          profile_views:
+            products[0].profile_views ?? products[0].profileViews ?? 0,
+        };
+      return rawSeller;
+    }
+    return {};
+  } catch (err) {
+    throw err;
+  }
+}
+
+/* --------------------------
+   NEW: Admin API helpers
+   -------------------------- */
+
+/**
+ * Fetch all products (admin)
+ * Requires token of a super admin
+ */
+export async function fetchAdminAllProducts() {
+  const token = getAuthToken();
+  const res = await fetch(`${API_BASE}/api/admin/products`, {
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: token ? `Bearer ${token}` : "",
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to fetch products");
+    err.status = res.status;
+    throw err;
+  }
+  return data?.products ?? [];
+}
+
+/**
+ * Fetch all sellers (admin)
+ */
+export async function fetchAdminAllSellers() {
+  const token = getAuthToken();
+  const res = await fetch(`${API_BASE}/api/admin/sellers`, {
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: token ? `Bearer ${token}` : "",
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to fetch sellers");
+    err.status = res.status;
+    throw err;
+  }
+  return data?.sellers ?? [];
+}
+
+/**
+ * Admin block seller
+ */
+export async function adminBlockSeller(sellerId: number | string) {
+  const token = getAuthToken();
+  const res = await fetch(
+    `${API_BASE}/api/admin/sellers/${encodeURIComponent(
+      String(sellerId)
+    )}/block`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to block seller");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+/**
+ * Admin unblock seller
+ */
+export async function adminUnblockSeller(sellerId: number | string) {
+  const token = getAuthToken();
+  const res = await fetch(
+    `${API_BASE}/api/admin/sellers/${encodeURIComponent(
+      String(sellerId)
+    )}/unblock`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to unblock seller");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+/**
+ * Admin unpublish product
+ */
+export async function adminUnpublishProduct(productId: string) {
+  const token = getAuthToken();
+  const res = await fetch(
+    `${API_BASE}/api/admin/products/${encodeURIComponent(productId)}/unpublish`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to unpublish product");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+/**
+ * Admin delete product
+ */
+export async function adminDeleteProduct(productId: string) {
+  const token = getAuthToken();
+  const res = await fetch(
+    `${API_BASE}/api/admin/products/${encodeURIComponent(productId)}`,
+    {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err: any = new Error(data?.message || "Failed to delete product");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
 }
